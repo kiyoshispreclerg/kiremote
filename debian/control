@@ -86,6 +86,8 @@ Description: Kiremote for KiDesktop: panel widget, popup page and settings tab
   * an xispanel widget (WIDGET ... kiremote): the phone icon with the number
     of connected devices; it also asks the pairing questions, through
     xisserve --question
+  * a kifiles service menu, "Send via Kiremote...": right-click files, pick
+    the device in a dialog, and they go to the phone
  .
  Add the widget to a panel in kiconf (Panels) or in xispanel.conf.
 

@@ -44,6 +44,7 @@ build/kiremote-cli -l           # paired devices and the ones around
 build/kiremote-cli -d Phone --pair        # ask to pair and wait
 build/kiremote-cli -d Phone --ping
 build/kiremote-cli -d Phone --share photo.jpg
+build/kiremote-cli --send photo.jpg notes.txt   # asks which device (xisserve dialog)
 build/kiremote-cli -d Phone --find-phone     # the phone rings
 build/kiremote-cli -d Phone --mute-call      # silence the ringing call
 build/kiremote-cli --stop-ring               # stop the sound when the phone looks for this computer
@@ -55,6 +56,12 @@ build/kiremote-cli --get clipboard.auto_share
 build/kiremote-cli --set clipboard.auto_share=off   # written to the .ini, comments kept
 build/kiremote-cli --watch                   # events (device changed, pairing request...) as JSON
 ```
+
+On KiDesktop, right-clicking files in kifiles offers **Send via
+Kiremote...**: the KiDesktop package installs the service menu
+(`share/kifiles/actions/kiremote-send.desktop`), which runs
+`kiremote-cli --send` on the selection; a dialog (`xisserve --question`)
+asks which paired, reachable device gets them, one button per device.
 
 Notifications, media control and pause-on-call need a D-Bus session
 (`$DBUS_SESSION_BUS_ADDRESS`); without one the daemon still works but only
@@ -157,6 +164,7 @@ Kiremote is compatible with.
 
 One source, four `.deb` packages (Ubuntu 22.04/24.04, Debian 12/13):
 `kiremote` (daemon and CLI), `kiremote-gtk` (the window, for any desktop) and
-`kiremote-kidesktop` (kiconf tab, xisserve page and xispanel widget; needs
+`kiremote-kidesktop` (kiconf tab, xisserve page, xispanel widget and the
+kifiles "Send via Kiremote" menu; needs
 `kidesktop-core` 0.1.4 or newer) and `kiremote-mirror` (screen mirroring). `./scripts/install-build-deps.sh` and
 `./scripts/build-deb.sh` build them into `dist/`.

@@ -279,6 +279,7 @@ test: all $(UNIT_TESTS) $(MIRROR_TESTS) $(GTK_TESTS) $(KD_TESTS) $(FUZZ_RUNNERS)
 	for f in $(FUZZ_TARGETS); do \
 		$(BUILD)/tests/fuzz-run-$$f tests/fuzz/corpus/$$f || fail=1; \
 	done; \
+	tests/send.sh $(BUILD) || fail=1; \
 	tests/net/pair.sh $(BUILD) || fail=1; \
 	tests/net/plugins.sh $(BUILD) || fail=1; \
 	tests/net/desktop.sh $(BUILD) || fail=1; \
@@ -361,11 +362,13 @@ install-kidesktop: $(KD_TARGETS)
 	install -Dm755 $(KD_OUT)/pages/kiremote.so $(DESTDIR)$(LIBDIR)/xisserve/pages/kiremote.so
 	install -Dm755 $(KD_OUT)/widgets/kiremote.so $(DESTDIR)$(LIBDIR)/xispanel/widgets/kiremote.so
 	install -Dm644 kidesktop/kiremote.widget $(DESTDIR)$(LIBDIR)/xispanel/widgets/kiremote.widget
+	install -Dm644 kidesktop/kiremote-send.desktop $(DESTDIR)$(DATADIR)/kifiles/actions/kiremote-send.desktop
 
 uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/kiremoted $(DESTDIR)$(BINDIR)/kiremote-cli $(DESTDIR)$(BINDIR)/kiremote
 	rm -f $(DESTDIR)$(BINDIR)/kiremote-mirror $(DESTDIR)$(DATADIR)/kiremote/scrcpy-server
 	rm -f $(DESTDIR)$(DATADIR)/applications/kiremote.desktop $(DESTDIR)$(DATADIR)/kiconf/tabs/kiremote.desktop
+	rm -f $(DESTDIR)$(DATADIR)/kifiles/actions/kiremote-send.desktop
 	rm -f $(DESTDIR)$(LIBDIR)/kiremote/kiremote-tab.so $(DESTDIR)$(LIBDIR)/xisserve/pages/kiremote.so
 	rm -f $(DESTDIR)$(LIBDIR)/xispanel/widgets/kiremote.so $(DESTDIR)$(LIBDIR)/xispanel/widgets/kiremote.widget
 	rm -f $(DESTDIR)$(DATADIR)/doc/kiremote/kiremote.ini

@@ -1,0 +1,17 @@
+# kifiles service menu: right-click files, send them to a paired device.
+# Installed into share/kifiles/actions/ by install-kidesktop; --send asks
+# which device (xisserve --question) and reports errors in a dialog, since
+# a service menu has no terminal. Files only: folders are not regular
+# files and the share plugin would refuse them.
+[Desktop Entry]
+Type=Service
+MimeType=all/allfiles;
+Actions=Send;
+X-KDE-Priority=TopLevel
+TryExec=kiremote-cli
+
+[Desktop Action Send]
+Name=Send via Kiremote...
+Name[pt_BR]=Enviar via Kiremote...
+Icon=phone
+Exec=kiremote-cli --send %F

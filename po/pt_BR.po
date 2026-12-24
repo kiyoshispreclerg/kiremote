@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kiremote\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-27 10:04-0300\n"
+"POT-Creation-Date: 2026-12-24 16:54+0000\n"
 "PO-Revision-Date: 2026-10-17 21:00-0300\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -242,7 +242,7 @@ msgstr "enviando %s para %s"
 msgid "missing \"key\""
 msgstr "faltou \"key\""
 
-#: src/daemon.c:975 src/kiremote-cli.c:211
+#: src/daemon.c:975 src/kiremote-cli.c:231
 msgid "unknown setting"
 msgstr "configuração desconhecida"
 
@@ -332,7 +332,7 @@ msgstr "o envio de %s para %s falhou: %s"
 msgid "receiving %s from %s failed: %s"
 msgstr "o recebimento de %s de %s falhou: %s"
 
-#: src/kiremote-cli.c:29
+#: src/kiremote-cli.c:36
 #, c-format
 msgid ""
 "Usage: %s [OPTION]...\n"
@@ -355,6 +355,10 @@ msgid ""
 "      --ping            send a ping\n"
 "      --ping-msg TEXT   send a ping with a message\n"
 "      --share FILE      send a file (may be repeated)\n"
+"      --send FILE...    send files, asking which device first (the\n"
+"                        file manager's \"Send via Kiremote\" menu; the\n"
+"                        question is xisserve's, and with -d there is\n"
+"                        no question)\n"
 "      --share-text TEXT send text (it goes to the phone's clipboard)\n"
 "      --share-url URL   send a link (the phone opens it)\n"
 "      --find-phone      make the phone ring\n"
@@ -393,6 +397,10 @@ msgstr ""
 "      --ping             manda um ping\n"
 "      --ping-msg TEXTO   manda um ping com uma mensagem\n"
 "      --share ARQUIVO    envia um arquivo (pode repetir)\n"
+"      --send ARQUIVO...  envia arquivos, perguntando antes o aparelho (o\n"
+"                         menu \"Enviar via Kiremote\" do gerenciador de\n"
+"                         arquivos; a pergunta é do xisserve, e com -d\n"
+"                         não há pergunta)\n"
 "      --share-text TEXTO envia um texto (vai para o clipboard do celular)\n"
 "      --share-url URL    envia um link (o celular abre)\n"
 "      --find-phone       faz o celular tocar\n"
@@ -406,81 +414,81 @@ msgstr ""
 "  -V, --version          mostra a versão e sai\n"
 "  -h, --help             mostra esta ajuda e sai\n"
 
-#: src/kiremote-cli.c:71 src/kiremote-cli.c:241
+#: src/kiremote-cli.c:87 src/kiremote-cli.c:261
 #, c-format
 msgid "cannot talk to kiremoted at %s: %s"
 msgstr "não foi possível falar com o kiremoted em %s: %s"
 
-#: src/kiremote-cli.c:78
+#: src/kiremote-cli.c:96
 msgid "invalid reply from kiremoted"
 msgstr "resposta inválida do kiremoted"
 
-#: src/kiremote-cli.c:122
+#: src/kiremote-cli.c:142
 msgid "asks to pair"
 msgstr "pede para parear"
 
-#: src/kiremote-cli.c:124
+#: src/kiremote-cli.c:144
 msgid "waiting for it to accept the pairing"
 msgstr "esperando ele aceitar o pareamento"
 
-#: src/kiremote-cli.c:126
+#: src/kiremote-cli.c:146
 msgid "paired and reachable"
 msgstr "pareado e acessível"
 
-#: src/kiremote-cli.c:126
+#: src/kiremote-cli.c:146
 msgid "paired, not reachable"
 msgstr "pareado, fora de alcance"
 
-#: src/kiremote-cli.c:128
+#: src/kiremote-cli.c:148
 msgid "reachable, not paired"
 msgstr "acessível, não pareado"
 
-#: src/kiremote-cli.c:131
+#: src/kiremote-cli.c:151
 #, c-format
 msgid ", verification key %s"
 msgstr ", chave de verificação %s"
 
-#: src/kiremote-cli.c:135
+#: src/kiremote-cli.c:155
 #, c-format
 msgid ", battery %d%% (charging)"
 msgstr ", bateria %d%% (carregando)"
 
-#: src/kiremote-cli.c:135
+#: src/kiremote-cli.c:155
 #, c-format
 msgid ", battery %d%%"
 msgstr ", bateria %d%%"
 
-#: src/kiremote-cli.c:140
+#: src/kiremote-cli.c:160
 #, c-format
 msgid ", signal %s %d/4"
 msgstr ", sinal %s %d/4"
 
-#: src/kiremote-cli.c:162
+#: src/kiremote-cli.c:182
 #, c-format
 msgid "%s (%s), id %s, kiremoted %s, pid %d\n"
 msgstr "%s (%s), id %s, kiremoted %s, pid %d\n"
 
-#: src/kiremote-cli.c:190
+#: src/kiremote-cli.c:210
 msgid " (needs a restart)"
 msgstr " (precisa reiniciar)"
 
-#: src/kiremote-cli.c:232
+#: src/kiremote-cli.c:252
 #, c-format
 msgid "Saved. It takes effect when kiremoted starts again.\n"
 msgstr "Salvo. Vale quando o kiremoted for iniciado de novo.\n"
 
-#: src/kiremote-cli.c:264
+#: src/kiremote-cli.c:284
 msgid "kiremoted closed the connection"
 msgstr "o kiremoted fechou a conexão"
 
-#: src/kiremote-cli.c:276
+#: src/kiremote-cli.c:296
 #, c-format
 msgid "%d device found\n"
 msgid_plural "%d devices found\n"
 msgstr[0] "%d dispositivo encontrado\n"
 msgstr[1] "%d dispositivos encontrados\n"
 
-#: src/kiremote-cli.c:328
+#: src/kiremote-cli.c:348
 #, c-format
 msgid ""
 "Verification key: %s\n"
@@ -489,12 +497,12 @@ msgstr ""
 "Chave de verificação: %s\n"
 "Confira se %s mostra a mesma chave e aceite lá.\n"
 
-#: src/kiremote-cli.c:341
+#: src/kiremote-cli.c:361
 #, c-format
 msgid "Paired with %s.\n"
 msgstr "Pareado com %s.\n"
 
-#: src/kiremote-cli.c:344
+#: src/kiremote-cli.c:364
 #, c-format
 msgid ""
 "pairing with %s did not complete (refused, canceled or timed out; see the "
@@ -503,16 +511,87 @@ msgstr ""
 "o pareamento com %s não se completou (recusado, cancelado ou tempo esgotado; "
 "veja o log do daemon)"
 
-#: src/kiremote-cli.c:439 src/plugin_share.c:244
+#: src/kiremote-cli.c:429
+#, c-format
+msgid "cannot run xisserve --question: %s"
+msgstr "não foi possível executar o xisserve --question: %s"
+
+#: src/kiremote-cli.c:440
+msgid "OK"
+msgstr "OK"
+
+#: src/kiremote-cli.c:465
+msgid "Open Kiremote"
+msgstr "Abrir o Kiremote"
+
+#: src/kiremote-cli.c:465
+msgid "Close"
+msgstr "Fechar"
+
+#: src/kiremote-cli.c:479
+msgid "cannot send the files"
+msgstr "não foi possível enviar os arquivos"
+
+#: src/kiremote-cli.c:483
+#, c-format
+msgid "Sending %d file to %s.\n"
+msgid_plural "Sending %d files to %s.\n"
+msgstr[0] "Enviando %d arquivo para %s.\n"
+msgstr[1] "Enviando %d arquivos para %s.\n"
+
+#: src/kiremote-cli.c:494 src/kiremote-cli.c:500 src/kiremote-cli.c:674
+#: src/plugin_share.c:244
 #, c-format
 msgid "cannot send %s: %s"
 msgstr "não foi possível enviar %s: %s"
 
-#: src/kiremote-cli.c:495
+#: src/kiremote-cli.c:500 src/plugin_share.c:245
+msgid "not a regular file"
+msgstr "não é um arquivo comum"
+
+#: src/kiremote-cli.c:514
+msgid "Cannot talk to kiremoted. Is it running?"
+msgstr "Não foi possível falar com o kiremoted. Ele está rodando?"
+
+#: src/kiremote-cli.c:540
+msgid ""
+"No paired device is reachable.\n"
+"\n"
+"Pair a device, or bring it onto this network, then try again."
+msgstr ""
+"Nenhum aparelho pareado está alcançável.\n"
+"\n"
+"Pareie um aparelho, ou traga ele para esta rede, e tente de novo."
+
+#: src/kiremote-cli.c:555
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: src/kiremote-cli.c:558
+#, c-format
+msgid "Send %d file to which device?"
+msgid_plural "Send %d files to which device?"
+msgstr[0] "Enviar %d arquivo para qual aparelho?"
+msgstr[1] "Enviar %d arquivos para qual aparelho?"
+
+#: src/kiremote-cli.c:563
+#, c-format
+msgid ""
+"\n"
+"(only the first %d devices are shown)"
+msgstr ""
+"\n"
+"(só os primeiros %d aparelhos são mostrados)"
+
+#: src/kiremote-cli.c:733
 msgid "--set wants KEY=VALUE"
 msgstr "--set quer CHAVE=VALOR"
 
-#: src/kiremote-cli.c:502
+#: src/kiremote-cli.c:743
+msgid "--send wants at least one file"
+msgstr "--send quer pelo menos um arquivo"
+
+#: src/kiremote-cli.c:750
 msgid "say which device with -d"
 msgstr "diga qual dispositivo com -d"
 
@@ -889,10 +968,6 @@ msgstr "faltou \"text\""
 #: src/plugin_share.c:210
 msgid "missing \"url\""
 msgstr "faltou \"url\""
-
-#: src/plugin_share.c:245
-msgid "not a regular file"
-msgstr "não é um arquivo comum"
 
 #: src/plugin_share.c:275
 #, c-format

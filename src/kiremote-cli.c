@@ -1,13 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* kiremote-cli: talks to a running kiremoted over its control socket
- * (control.h): list devices, pair, ping, send files. No GTK. */
-#define _DEFAULT_SOURCE /* realpath */
+ * (control.h): list devices, pair, ping, send files. No GTK: the one
+ * question it asks (--send's device picker, for the file manager's
+ * "Send via Kiremote" service menu) goes to `xisserve --question`, the
+ * KiDesktop dialog, one button per device. */
+#define _GNU_SOURCE /* realpath, asprintf */
 #include <errno.h>
+#include <fcntl.h>
 #include <getopt.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -44,6 +51,10 @@ static void usage(FILE *out)
                    "      --ping            send a ping\n"
                    "      --ping-msg TEXT   send a ping with a message\n"
                    "      --share FILE      send a file (may be repeated)\n"
+                   "      --send FILE...    send files, asking which device first (the\n"
+                   "                        file manager's \"Send via Kiremote\" menu; the\n"
+                   "                        question is xisserve's, and with -d there is\n"
+                   "                        no question)\n"
                    "      --share-text TEXT send text (it goes to the phone's clipboard)\n"
                    "      --share-url URL   send a link (the phone opens it)\n"
                    "      --find-phone      make the phone ring\n"
@@ -58,9 +69,14 @@ static void usage(FILE *out)
             "kiremote-cli");
 }
 
+/* Why the last request() failed, for --send's dialog: a service menu has
+ * no terminal, so stderr alone would leave the user with nothing. */
+static char last_error[1024];
+
 /* Sends req (consumed) and returns the reply, or NULL after printing why. */
 static cJSON *request(cJSON *req)
 {
+    last_error[0] = '\0';
     char *line = cJSON_PrintUnformatted(req);
     cJSON_Delete(req);
     if (!line)
@@ -68,19 +84,23 @@ static cJSON *request(cJSON *req)
     char *raw = kr_control_request(socket_path, line, TIMEOUT_MS);
     free(line);
     if (!raw) {
-        kr_log_error(_("cannot talk to kiremoted at %s: %s"), socket_path, strerror(errno));
+        snprintf(last_error, sizeof last_error, _("cannot talk to kiremoted at %s: %s"), socket_path,
+                 strerror(errno));
+        kr_log_error("%s", last_error);
         return NULL;
     }
     cJSON *reply = cJSON_Parse(raw);
     free(raw);
     if (!cJSON_IsObject(reply)) {
         cJSON_Delete(reply);
-        kr_log_error(_("invalid reply from kiremoted"));
+        snprintf(last_error, sizeof last_error, "%s", _("invalid reply from kiremoted"));
+        kr_log_error("%s", last_error);
         return NULL;
     }
     if (!cJSON_IsTrue(cJSON_GetObjectItem(reply, "ok"))) {
         const cJSON *e = cJSON_GetObjectItem(reply, "error");
-        kr_log_error("%s", cJSON_IsString(e) ? e->valuestring : "?");
+        snprintf(last_error, sizeof last_error, "%s", cJSON_IsString(e) ? e->valuestring : "?");
+        kr_log_error("%s", last_error);
         const cJSON *x;
         cJSON_ArrayForEach(x, cJSON_GetObjectItem(reply, "errors"))
         {
@@ -347,12 +367,226 @@ static int pair(const char *device)
     return 1;
 }
 
+/* ---- --send: the file manager's "Send via Kiremote" ---------------------- */
+
+/* xisserve --question takes at most 8 buttons; one is Cancel. */
+#define SEND_MAX_DEVICES 7
+
+/* Asks through `xisserve --question` (the KiDesktop dialog: a label and a
+ * row of buttons, no shell, so a device name is just an argument). The
+ * buttons answer 1..n_labels in order; returns the one clicked, or 0 when
+ * the dialog was dismissed or xisserve could not run. The last button is
+ * the dialog's default (Enter), so callers put the safe answer last. */
+static int ask_question(const char *text, const char *const *labels, int n_labels)
+{
+    char *text_arg = NULL, *button_args[8] = {0};
+    char *argv[16];
+    int n = 0;
+    if (asprintf(&text_arg, "--text=%s", text) < 0)
+        return 0;
+    argv[n++] = "xisserve";
+    argv[n++] = "--question";
+    argv[n++] = "--title=Kiremote";
+    argv[n++] = text_arg;
+    for (int i = 0; i < n_labels && i < 8; i++) {
+        if (asprintf(&button_args[i], "--button=%s:%d", labels[i], i + 1) < 0)
+            button_args[i] = NULL;
+        else
+            argv[n++] = button_args[i];
+    }
+    argv[n] = NULL;
+
+    int answer = 0;
+    int fds[2];
+    pid_t pid = -1;
+    if (pipe(fds) == 0) {
+        pid = fork();
+        if (pid == 0) {
+            dup2(fds[1], STDOUT_FILENO);
+            close(fds[0]);
+            close(fds[1]);
+            execvp("xisserve", argv);
+            _exit(127);
+        }
+        close(fds[1]);
+        if (pid > 0) {
+            char buf[32];
+            ssize_t got = 0, r;
+            while (got < (ssize_t)sizeof buf - 1 && (r = read(fds[0], buf + got, sizeof buf - 1 - (size_t)got)) > 0)
+                got += r;
+            buf[got] = '\0';
+            /* Only stdout counts: dismissed, the dialog exits 1 with no
+             * output, which the exit code alone cannot tell from "1". */
+            if (got > 0)
+                answer = atoi(buf);
+            int status;
+            while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+                ;
+        }
+        close(fds[0]);
+    }
+    if (pid <= 0)
+        kr_log_error(_("cannot run xisserve --question: %s"), strerror(errno));
+    free(text_arg);
+    for (int i = 0; i < 8; i++)
+        free(button_args[i]);
+    return answer;
+}
+
+/* An error the user has to see, in a dialog: from a service menu there is
+ * no terminal for stderr to reach. */
+static void show_message(const char *text)
+{
+    const char *labels[] = {_("OK")};
+    kr_log_error("%s", text);
+    ask_question(text, labels, 1);
+}
+
+/* The settings tab, where pairing and the device list live. Detached: this
+ * process is done once the dialog closes. */
+static void open_kiremote_tab(void)
+{
+    pid_t pid = fork();
+    if (pid == 0) {
+        setsid();
+        int devnull = open("/dev/null", O_WRONLY);
+        if (devnull >= 0) {
+            dup2(devnull, STDOUT_FILENO);
+            dup2(devnull, STDERR_FILENO);
+        }
+        execlp("kiconf", "kiconf", "--tab", "kiremote", (char *)NULL);
+        _exit(127);
+    }
+}
+
+/* "No device to send to", with a way to where devices are paired. */
+static int no_device(const char *text)
+{
+    const char *labels[] = {_("Open Kiremote"), _("Close")};
+    kr_log_error("%s", text);
+    if (ask_question(text, labels, 2) == 1)
+        open_kiremote_tab();
+    return 1;
+}
+
+/* Sends files (consumed) to device_id; name is for the terminal line. */
+static int share_to(const char *device_id, const char *name, cJSON *files, int n_files)
+{
+    cJSON *req = simple("share", device_id);
+    cJSON_AddItemToObject(req, "paths", files);
+    cJSON *reply = request(req);
+    if (!reply) {
+        show_message(last_error[0] ? last_error : _("cannot send the files"));
+        return 1;
+    }
+    cJSON_Delete(reply);
+    printf(ngettext("Sending %d file to %s.\n", "Sending %d files to %s.\n", (unsigned long)n_files), n_files, name);
+    return 0;
+}
+
+static int send_files(const char *device, char **paths, int n_paths)
+{
+    cJSON *files = cJSON_CreateArray();
+    for (int i = 0; i < n_paths; i++) {
+        char abs[PATH_MAX], msg[PATH_MAX + 128];
+        struct stat st;
+        if (!realpath(paths[i], abs)) {
+            snprintf(msg, sizeof msg, _("cannot send %s: %s"), paths[i], strerror(errno));
+            show_message(msg);
+            cJSON_Delete(files);
+            return 1;
+        }
+        if (stat(abs, &st) != 0 || !S_ISREG(st.st_mode)) {
+            snprintf(msg, sizeof msg, _("cannot send %s: %s"), paths[i], _("not a regular file"));
+            show_message(msg);
+            cJSON_Delete(files);
+            return 1;
+        }
+        cJSON_AddItemToArray(files, cJSON_CreateString(abs));
+    }
+
+    if (device) /* -d: no question, the caller already chose */
+        return share_to(device, device, files, n_paths);
+
+    cJSON *reply = request(simple("devices", NULL));
+    if (!reply) {
+        char msg[sizeof last_error + 128];
+        snprintf(msg, sizeof msg, "%s\n\n%s", _("Cannot talk to kiremoted. Is it running?"), last_error);
+        cJSON_Delete(files);
+        return no_device(msg);
+    }
+
+    /* Only paired and reachable devices can take files; the daemon would
+     * refuse the rest, so they do not get a button. */
+    char *ids[SEND_MAX_DEVICES], *names[SEND_MAX_DEVICES], *types[SEND_MAX_DEVICES];
+    int shown = 0, eligible = 0;
+    const cJSON *dev;
+    cJSON_ArrayForEach(dev, cJSON_GetObjectItem(reply, "devices"))
+    {
+        if (!flag(dev, "paired") || !flag(dev, "reachable"))
+            continue;
+        eligible++;
+        if (shown < SEND_MAX_DEVICES) {
+            ids[shown] = strdup(str(dev, "id"));
+            names[shown] = strdup(str(dev, "name"));
+            types[shown] = strdup(str(dev, "type"));
+            shown++;
+        }
+    }
+    cJSON_Delete(reply);
+
+    if (eligible == 0) {
+        cJSON_Delete(files);
+        return no_device(_("No paired device is reachable.\n\n"
+                           "Pair a device, or bring it onto this network, then try again."));
+    }
+
+    /* One button per device, Cancel last (it is the Enter default, so a
+     * stray Enter sends nothing). Two devices with the same name get their
+     * type after it, or the buttons would be identical. */
+    char *labels[SEND_MAX_DEVICES + 1];
+    for (int i = 0; i < shown; i++) {
+        bool dup = false;
+        for (int j = 0; j < shown; j++)
+            dup |= j != i && strcmp(names[i], names[j]) == 0;
+        if (!dup || !types[i][0] || asprintf(&labels[i], "%s (%s)", names[i], types[i]) < 0)
+            labels[i] = strdup(names[i]);
+    }
+    labels[shown] = strdup(_("Cancel"));
+
+    char text[256];
+    snprintf(text, sizeof text, ngettext("Send %d file to which device?", "Send %d files to which device?",
+                                         (unsigned long)n_paths),
+             n_paths);
+    if (eligible > shown) {
+        size_t len = strlen(text);
+        snprintf(text + len, sizeof text - len, _("\n(only the first %d devices are shown)"), shown);
+    }
+    int answer = ask_question(text, (const char *const *)labels, shown + 1);
+
+    int rc;
+    if (answer >= 1 && answer <= shown) {
+        rc = share_to(ids[answer - 1], names[answer - 1], files, n_paths);
+    } else { /* Cancel, Escape or the close button: not an error */
+        cJSON_Delete(files);
+        rc = 0;
+    }
+    for (int i = 0; i < shown; i++) {
+        free(ids[i]);
+        free(names[i]);
+        free(types[i]);
+        free(labels[i]);
+    }
+    free(labels[shown]);
+    return rc;
+}
+
 int main(int argc, char **argv)
 {
     kr_i18n_init();
     kr_log_init("kiremote-cli");
 
-    enum { O_PAIR = 256, O_UNPAIR, O_PING, O_PING_MSG, O_SHARE, O_REFRESH, O_FIND, O_STOP_RING, O_MUTE, O_SHARE_TEXT, O_SHARE_URL, O_BROWSE, O_UNMOUNT,
+    enum { O_PAIR = 256, O_UNPAIR, O_PING, O_PING_MSG, O_SHARE, O_SEND, O_REFRESH, O_FIND, O_STOP_RING, O_MUTE, O_SHARE_TEXT, O_SHARE_URL, O_BROWSE, O_UNMOUNT,
            O_STATUS, O_SCHEMA, O_GET, O_SET, O_UNSET, O_WATCH, O_JSON };
     static const struct option longopts[] = {
         {"list", no_argument, NULL, 'l'},
@@ -369,6 +603,7 @@ int main(int argc, char **argv)
         {"ping", no_argument, NULL, O_PING},
         {"ping-msg", required_argument, NULL, O_PING_MSG},
         {"share", required_argument, NULL, O_SHARE},
+        {"send", no_argument, NULL, O_SEND},
         {"refresh", no_argument, NULL, O_REFRESH},
         {"share-text", required_argument, NULL, O_SHARE_TEXT},
         {"share-url", required_argument, NULL, O_SHARE_URL},
@@ -386,7 +621,7 @@ int main(int argc, char **argv)
     bool do_list = false, do_pair = false, do_unpair = false, do_ping = false, do_refresh = false;
     bool do_find = false, do_stop_ring = false, do_mute = false, do_browse = false, do_unmount = false;
     const char *share_text = NULL, *share_url = NULL;
-    bool do_status = false, do_schema = false, do_get = false, do_watch = false;
+    bool do_status = false, do_schema = false, do_get = false, do_watch = false, do_send = false;
     const char *get_key = NULL, *set_arg = NULL, *unset_key = NULL;
     cJSON *files = cJSON_CreateArray();
     int c;
@@ -443,6 +678,9 @@ int main(int argc, char **argv)
             cJSON_AddItemToArray(files, cJSON_CreateString(abs));
             break;
         }
+        case O_SEND:
+            do_send = true;
+            break;
         case O_REFRESH:
             do_refresh = true;
             break;
@@ -497,7 +735,17 @@ int main(int argc, char **argv)
         cJSON_Delete(files);
         return 2;
     }
-    if (optind < argc || (!per_device && !daemon_wide) || (per_device && !device)) {
+    /* --send stands alone (with -d/-s): its files are the positional
+     * arguments, which is what a service menu's %F expands to. */
+    if (do_send) {
+        if (optind >= argc || per_device || daemon_wide || json_out) {
+            if (optind >= argc)
+                kr_log_error(_("--send wants at least one file"));
+            usage(stderr);
+            cJSON_Delete(files);
+            return 2;
+        }
+    } else if (optind < argc || (!per_device && !daemon_wide) || (per_device && !device)) {
         if (per_device && !device)
             kr_log_error(_("say which device with -d"));
         usage(stderr);
@@ -512,6 +760,11 @@ int main(int argc, char **argv)
             return 1;
         }
         socket_path = def;
+    }
+
+    if (do_send) {
+        cJSON_Delete(files);
+        return send_files(device, argv + optind, argc - optind);
     }
 
     int rc = 0;
